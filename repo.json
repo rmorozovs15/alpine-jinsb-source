@@ -1,0 +1,20 @@
+{
+ "name": "Alpine SpringBoard prototype",
+ "description": "Independent limited alert styling prototype for jinsb. SpringBoard only.",
+ "packages": [
+  {
+   "id": "local.alpine.springboard.prototype",
+   "name": "Alpine style (SpringBoard prototype)",
+   "version": "0.1.0",
+   "description": "Requests the Apple TV action style in SpringBoard when available. Not the original Alpine tweak.",
+   "section": "Appearance",
+   "prefs": [
+    {
+     "kind": "note",
+     "title": "Experimental. Applies only to SpringBoard alerts using the supported selector."
+    }
+   ],
+   "script": "// Independent prototype based on the public Alpine README's example.\n// This bridge targets SpringBoard only. Leave the original style if unavailable.\nconst appleTVStyle = cls(\"UIInterfaceActionConcreteVisualStyle_AppleTV\");\nif (appleTVStyle) {\n  const installed = hook(\"UIInterfaceActionVisualStyle\", \"initWithConcreteVisualStyle:\", (self, orig, style) => {\n    const replacement = appleTVStyle.new();\n    return replacement ? orig(replacement) : orig(style);\n  });\n  log(\"Apple TV action style hook installed:\", installed);\n} else {\n  log(\"Apple TV action style class unavailable; no hook installed\");\n}\n"
+  }
+ ]
+}
