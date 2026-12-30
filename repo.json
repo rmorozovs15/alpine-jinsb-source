@@ -48,6 +48,20 @@
         }
       ],
       "script": "// Aion inspired switcher card styling for SpringBoard.\nconst originalRadii = new Map();\nfunction styleCard(view) {\n  const layer = view.layer();\n  if (!layer) return;\n  const key = String(view);\n  if (!originalRadii.has(key)) {\n    if (originalRadii.size >= 128) return;\n    originalRadii.set(key, {layer: layer, radius: layer.cornerRadius()});\n  }\n  layer.setCornerRadius_(Number(pref('radius')));\n}\nhook('SBAppSwitcherPageView', 'layoutSubviews', (self, orig) => {\n  orig();\n  styleCard(self);\n});\nfunction refreshCards() {\n  for (const card of views('SBAppSwitcherPageView')) styleCard(card);\n}\nonPrefs(refreshCards);\nonSwitch(on => {\n  if (on) { refreshCards(); return; }\n  for (const entry of originalRadii.values()) entry.layer.setCornerRadius_(entry.radius);\n  originalRadii.clear();\n});\nrefreshCards();\n"
+    },
+    {
+      "id": "local.flexing.launcher",
+      "name": "FLEXing launcher",
+      "version": "1.0",
+      "description": "Opens FLEX if FLEXManager is already loaded in SpringBoard. The original deb is provided separately.",
+      "section": "Utilities",
+      "prefs": [
+        {
+          "kind": "note",
+          "title": "Requires FLEXManager in SpringBoard. The deb cannot be loaded by jinsb Sources."
+        }
+      ],
+      "script": "(() => {\n  const clsFLEX = cls(\"FLEXManager\");\n  if (!clsFLEX) { log(\"FLEXing: FLEXManager is not loaded in SpringBoard.\"); return; }\n  try {\n    const manager = clsFLEX.sharedManager();\n    if (manager) manager.toggleExplorer();\n  } catch (e) { log(\"FLEXing: \" + String(e)); }\n})();\n"
     }
   ]
 }
