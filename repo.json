@@ -1,11 +1,11 @@
 {
   "name": "Alpine, AppData and Aion",
-  "description": "Three entries. Native dylibs are stored in the GitHub repository; only the Alpine style prototype has a script implementation.",
+  "description": "SpringBoard adaptations with limited features. Native dylibs are not executed.",
   "packages": [
     {
       "id": "local.alpine.springboard.prototype",
-      "name": "Alpine style (SpringBoard prototype)",
-      "version": "0.1.0",
+      "name": "Alpine style (SpringBoard)",
+      "version": "0.2.0",
       "description": "Requests the Apple TV action style in SpringBoard when available. Not the original Alpine tweak.",
       "section": "Appearance",
       "prefs": [
@@ -14,35 +14,40 @@
           "title": "Experimental. Applies only to SpringBoard alerts using the supported selector."
         }
       ],
-      "script": "// Independent prototype based on the public Alpine README example.\nconst appleTVStyle = cls(\"UIInterfaceActionConcreteVisualStyle_AppleTV\");\nif (appleTVStyle) {\n  const installed = hook(\"UIInterfaceActionVisualStyle\", \"initWithConcreteVisualStyle:\", (self, orig, style) => {\n    const replacement = appleTVStyle.new();\n    return replacement ? orig(replacement) : orig(style);\n  });\n  log(\"Apple TV action style hook installed:\", installed);\n} else {\n  log(\"Apple TV action style class unavailable; no hook installed\");\n}\n"
+      "script": "// Independent prototype based on the public Alpine README's example.\n// This bridge targets SpringBoard only. Leave the original style if unavailable.\nconst appleTVStyle = cls(\"UIInterfaceActionConcreteVisualStyle_AppleTV\");\nif (appleTVStyle) {\n  const installed = hook(\"UIInterfaceActionVisualStyle\", \"initWithConcreteVisualStyle:\", (self, orig, style) => {\n    const replacement = appleTVStyle.new();\n    return replacement ? orig(replacement) : orig(style);\n  });\n  log(\"Apple TV action style hook installed:\", installed);\n} else {\n  log(\"Apple TV action style class unavailable; no hook installed\");\n}\n"
     },
     {
       "id": "local.appdata.native",
-      "name": "AppData",
-      "version": "1.0",
-      "description": "AppData.dylib is in the GitHub repository. Native loading is not supported by Sources.",
-      "section": "Native libraries",
+      "name": "AppData (SpringBoard)",
+      "version": "1.1",
+      "description": "Adds a Home Screen shortcut to copy an app data container path. Experimental.",
+      "section": "Utilities",
       "prefs": [
         {
           "kind": "note",
-          "title": "Placeholder only. The native library is not executed."
+          "title": "Long press an app icon and choose Copy app data path. Data deletion is not included."
         }
       ],
-      "script": "log(\"AppData: native dylib is not loaded by jinsb Sources.\");\n"
+      "script": "// AppData feature for SpringBoard: copy an installed app's data container path.\nconst shortcutType = 'local.jinsb.appdata.copy-path';\nhook('SBIconView', 'applicationShortcutItems', (self, orig) => {\n  const items = orig() || [];\n  let bid = null;\n  try { bid = self.applicationBundleIdentifier(); } catch (_) {}\n  if (!bid) { try { bid = self.applicationBundleIdentifierForShortcuts(); } catch (_) {} }\n  const shortcut = cls('SBSApplicationShortcutItem');\n  if (!bid || !shortcut) return items;\n  const item = shortcut.new();\n  if (!item) return items;\n  item.setLocalizedTitle_('Copy app data path');\n  item.setBundleIdentifierToLaunch_(bid);\n  item.setType_(shortcutType);\n  return items.concat([item]);\n});\nhook('+SBIconView', 'activateShortcut:withBundleIdentifier:forIconView:', (self, orig, item, bid, icon) => {\n  if (!item || item.type() !== shortcutType) { orig(); return; }\n  const proxyClass = cls('LSApplicationProxy');\n  const pasteboardClass = cls('UIPasteboard');\n  if (!proxyClass || !pasteboardClass || !bid) { log('AppData: required class unavailable'); return; }\n  const proxy = proxyClass.applicationProxyForIdentifier_(bid);\n  const url = proxy && proxy.dataContainerURL();\n  const path = url && url.path();\n  if (!path) { log('AppData: no data container for app'); return; }\n  pasteboardClass.generalPasteboard().setString_(path);\n  log('AppData: data path copied');\n});\n"
     },
     {
       "id": "local.aion.native",
-      "name": "Aion",
-      "version": "1.0",
-      "description": "Aion.dylib is in the GitHub repository. Native loading is not supported by Sources.",
-      "section": "Native libraries",
+      "name": "Aion (SpringBoard)",
+      "version": "1.1",
+      "description": "Adjusts app switcher card corners. Experimental visual adaptation.",
+      "section": "Appearance",
       "prefs": [
         {
-          "kind": "note",
-          "title": "Placeholder only. The native library is not executed."
+          "key": "radius",
+          "title": "Card corner radius",
+          "kind": "slider",
+          "default": 24,
+          "min": 0,
+          "max": 48,
+          "step": 1
         }
       ],
-      "script": "log(\"Aion: native dylib is not loaded by jinsb Sources.\");\n"
+      "script": "// Aion inspired switcher card styling for SpringBoard.\nconst originalRadii = new Map();\nfunction styleCard(view) {\n  const layer = view.layer();\n  if (!layer) return;\n  const key = String(view);\n  if (!originalRadii.has(key)) {\n    if (originalRadii.size >= 128) return;\n    originalRadii.set(key, {layer: layer, radius: layer.cornerRadius()});\n  }\n  layer.setCornerRadius_(Number(pref('radius')));\n}\nhook('SBAppSwitcherPageView', 'layoutSubviews', (self, orig) => {\n  orig();\n  styleCard(self);\n});\nfunction refreshCards() {\n  for (const card of views('SBAppSwitcherPageView')) styleCard(card);\n}\nonPrefs(refreshCards);\nonSwitch(on => {\n  if (on) { refreshCards(); return; }\n  for (const entry of originalRadii.values()) entry.layer.setCornerRadius_(entry.radius);\n  originalRadii.clear();\n});\nrefreshCards();\n"
     }
   ]
 }
