@@ -51,17 +51,48 @@
     },
     {
       "id": "local.flexing.inspector",
-      "name": "FLEX Inspector Snapshot",
-      "version": "1.2.0",
-      "description": "Read-only SpringBoard view snapshot in the jinsb log. No hooks or overlay.",
+      "name": "SpringBoard Explorer",
+      "version": "2.0.0",
+      "description": "Experimental read-only SpringBoard view explorer. Configure Scan, mode and path in settings; results appear in the jinsb log.",
       "section": "Utilities",
       "prefs": [
         {
           "kind": "note",
-          "title": "Logs view counts and frames once when started. No panel or native FLEX library."
+          "title": "Read-only SpringBoard explorer. Turn Scan off before changing the path, then on to scan."
+        },
+        {
+          "key": "mode",
+          "title": "Mode",
+          "kind": "choice",
+          "options": [
+            "Hierarchy",
+            "Properties"
+          ],
+          "default": "Hierarchy"
+        },
+        {
+          "key": "path",
+          "title": "Window and view path",
+          "kind": "text",
+          "default": "0"
+        },
+        {
+          "key": "limit",
+          "title": "Maximum views",
+          "kind": "slider",
+          "min": 1,
+          "max": 60,
+          "step": 1,
+          "default": 12
+        },
+        {
+          "key": "scan",
+          "title": "Scan",
+          "kind": "switch",
+          "default": false
         }
       ],
-      "script": "// Read-only SpringBoard snapshot. No method hooks or views are installed.\n(() => {\n  const classes = ['SBIconView', 'SBAppSwitcherPageView', 'SBFloatingDockPlatterView'];\n  log('FLEX Inspector: SpringBoard view snapshot');\n  for (const name of classes) {\n    try {\n      if (!cls(name)) { log(name + ': class unavailable'); continue; }\n      const found = views(name) || [];\n      log(name + ': ' + found.length + ' visible view(s)');\n      for (let i = 0; i < Math.min(found.length, 8); i++) {\n        const frame = found[i].frame();\n        log(name + '[' + i + '] frame ' + JSON.stringify(frame));\n      }\n    } catch (e) { log(name + ': ' + String(e)); }\n  }\n  log('FLEX Inspector: snapshot finished. No interface changes made.');\n})();\n"
+      "script": "// SpringBoard explorer using the documented jinsb source API.\n(() => {\n  let generation = 0;\n  let active = true;\n  const read = (o, selector, ...args) => {\n    try { return o ? o.call(selector, ...args) : null; }\n    catch (_) { return null; }\n  };\n  const kind = o => {\n    const c = read(o, 'class');\n    const n = read(c, 'description');\n    return typeof n === 'string' ? n : '?';\n  };\n  const out = (...v) => log('[Explorer]', ...v);\n  const number = (v, fallback) => {\n    const n = Number(v);\n    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : fallback;\n  };\n  function run() {\n    const token = ++generation;\n    if (!active || !pref('scan')) return;\n    const mode = String(pref('mode') || 'Hierarchy');\n    const limit = Math.min(60, Math.max(1, number(pref('limit'), 12)));\n    const path = String(pref('path') || '0').split('.').filter(Boolean);\n    let root;\n    try {\n      const app = cls('UIApplication').sharedApplication();\n      const windows = read(app, 'windows') || [];\n      if (!Array.isArray(windows) || !windows.length) { out('No windows available'); return; }\n      root = windows[number(path.shift(), 0)];\n      for (const part of path) {\n        const children = read(root, 'subviews') || [];\n        root = children[number(part, 0)];\n        if (!root) break;\n      }\n    } catch (e) { out('Unable to access SpringBoard:', String(e)); return; }\n    if (!root) { out('Invalid window or view path'); return; }\n    out('Starting', mode, 'at', String(pref('path') || '0'));\n    if (mode === 'Properties') {\n      const props = ['frame', 'bounds', 'alpha', 'hidden', 'tag', 'userInteractionEnabled', 'accessibilityLabel', 'accessibilityIdentifier'];\n      let i = 0;\n      const step = () => {\n        if (!active || token !== generation || !pref('scan')) return;\n        if (i === 0) out('Class', kind(root));\n        if (i >= props.length) { out('Properties finished'); return; }\n        const p = props[i++]; const v = read(root, p);\n        out(p, v === null ? '(unavailable or nil)' : (v && v.__h ? kind(v) : v));\n        after(0.25, step);\n      };\n      after(0.1, step);\n      return;\n    }\n    const queue = [{ view: root, path: String(pref('path') || '0'), depth: 0 }];\n    let count = 0;\n    const step = () => {\n      if (!active || token !== generation || !pref('scan')) return;\n      if (!queue.length || count >= limit) { out('Hierarchy finished, views:', count); return; }\n      const node = queue.shift(); count++;\n      out(node.path, kind(node.view), 'frame', read(node.view, 'frame'));\n      if (node.depth < 5) {\n        const children = read(node.view, 'subviews') || [];\n        if (Array.isArray(children)) {\n          for (let i = 0; i < children.length && queue.length + count < limit; i++)\n            queue.push({ view: children[i], path: node.path + '.' + i, depth: node.depth + 1 });\n        }\n      }\n      after(0.25, step);\n    };\n    after(0.1, step);\n  }\n  onPrefs(run);\n  onSwitch(on => { active = on; ++generation; if (on) run(); });\n  out('Ready. Open tweak settings, choose mode and path, then enable Scan. Toggle Scan off to stop.');\n  run();\n})();\n"
     }
   ]
 }
